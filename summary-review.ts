@@ -5,6 +5,8 @@ import { resolveModelFromList, type ModelMatch } from "./models.js";
 
 const PREFERRED_SUMMARY_MODELS: ModelMatch[] = [
 	{ provider: "google-antigravity", id: "gemini-3-flash" },
+	{ provider: "google", id: "gemini-3-flash" },
+	{ provider: "google-vertex", id: "gemini-3-flash" },
 	{ provider: "google-antigravity", id: "gemini-3.1-pro-low" },
 	{ provider: "anthropic", id: "claude-haiku-4-5" },
 	{ provider: "openai-codex", id: "gpt-5.3-codex-spark" },

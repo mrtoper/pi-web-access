@@ -475,11 +475,15 @@ export default function (pi: ExtensionAPI) {
 
 	const DEFAULT_REWRITE_PREFERENCE: ModelMatch[] = [
 		{ provider: "google-antigravity", id: "gemini-3-flash" },
+		{ provider: "google", id: "gemini-3-flash" },
+		{ provider: "google-vertex", id: "gemini-3-flash" },
 		{ provider: "anthropic", id: "claude-haiku-4-5" },
 	];
 
 	const DEFAULT_SUMMARY_PREFERENCE: ModelMatch[] = [
 		{ provider: "google-antigravity", id: "gemini-3-flash" },
+		{ provider: "google", id: "gemini-3-flash" },
+		{ provider: "google-vertex", id: "gemini-3-flash" },
 		{ provider: "google-antigravity", id: "gemini-3.1-pro-low" },
 		{ provider: "openai-codex", id: "gpt-5.3-codex-spark" },
 	];
