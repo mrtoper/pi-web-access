@@ -37,12 +37,17 @@ import { isPerplexityAvailable } from "./perplexity.js";
 import { isExaAvailable } from "./exa.js";
 import { isGeminiApiAvailable } from "./gemini-api.js";
 import { getActiveGoogleEmail, isGeminiWebAvailable } from "./gemini-web.js";
+import { resolveModelFromList, type ModelMatch } from "./models.js";
 
 const WEB_SEARCH_CONFIG_PATH = join(homedir(), ".pi", "web-search.json");
 
 interface WebSearchConfig {
 	provider?: string;
 	workflow?: string;
+	rewriteModel?: string;
+	summaryModel?: string;
+	preferredSummaryModels?: ModelMatch[];
+	preferredRewriteModels?: ModelMatch[];
 	curatorTimeoutSeconds?: unknown;
 	shortcuts?: {
 		curate?: string;
@@ -468,6 +473,17 @@ export default function (pi: ExtensionAPI) {
 	const curateKey = initConfig.shortcuts?.curate || DEFAULT_SHORTCUTS.curate;
 	const activityKey = initConfig.shortcuts?.activity || DEFAULT_SHORTCUTS.activity;
 
+	const DEFAULT_REWRITE_PREFERENCE: ModelMatch[] = [
+		{ provider: "google-antigravity", id: "gemini-3-flash" },
+		{ provider: "anthropic", id: "claude-haiku-4-5" },
+	];
+
+	const DEFAULT_SUMMARY_PREFERENCE: ModelMatch[] = [
+		{ provider: "google-antigravity", id: "gemini-3-flash" },
+		{ provider: "google-antigravity", id: "gemini-3.1-pro-low" },
+		{ provider: "openai-codex", id: "gpt-5.3-codex-spark" },
+	];
+
 	function startBackgroundFetch(urls: string[]): string | null {
 		if (urls.length === 0) return null;
 		const fetchId = generateId();
@@ -586,11 +602,12 @@ export default function (pi: ExtensionAPI) {
 	}
 
 	async function rewriteSearchQuery(query: string, ctx: SummaryGenerationContext, signal: AbortSignal): Promise<string> {
-		const { model, apiKey, headers } = await resolveFirstAvailableModel(ctx, [
-			{ provider: "anthropic", id: "claude-haiku-4-5" },
-			{ provider: "google", id: "gemini-2.5-flash" },
-			{ provider: "openai", id: "gpt-4.1-mini" },
-		]);
+		const config = loadConfig();
+		const { model, apiKey, headers } = await resolveModelFromList(
+			ctx,
+			config.preferredRewriteModels || DEFAULT_REWRITE_PREFERENCE,
+			config.rewriteModel
+		);
 		const response = await complete(
 			model,
 			{
@@ -681,10 +698,12 @@ export default function (pi: ExtensionAPI) {
 			addModel(summaryContext.model.provider, summaryContext.model.id);
 		}
 
+		const config = loadConfig();
 		const preferredDefaults = [
-			"anthropic/claude-haiku-4-5",
-			"openai-codex/gpt-5.3-codex-spark",
-		];
+			config.summaryModel,
+			...(config.preferredSummaryModels || DEFAULT_SUMMARY_PREFERENCE).map(m => `${m.provider}/${m.id}`)
+		].filter((m): m is string => typeof m === "string" && m.length > 0);
+
 		let defaultSummaryModel: string | null = null;
 		for (const preferred of preferredDefaults) {
 			if (availableValues.has(preferred)) {

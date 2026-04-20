@@ -1,11 +1,14 @@
 import { complete, getModel, type Message, type Model } from "@mariozechner/pi-ai";
 import type { ExtensionContext } from "@mariozechner/pi-coding-agent";
 import type { QueryResultData } from "./storage.js";
+import { resolveModelFromList, type ModelMatch } from "./models.js";
 
-const PREFERRED_SUMMARY_MODELS = [
+const PREFERRED_SUMMARY_MODELS: ModelMatch[] = [
+	{ provider: "google-antigravity", id: "gemini-3-flash" },
+	{ provider: "google-antigravity", id: "gemini-3.1-pro-low" },
 	{ provider: "anthropic", id: "claude-haiku-4-5" },
 	{ provider: "openai-codex", id: "gpt-5.3-codex-spark" },
-] as const;
+];
 
 export interface SummaryMeta {
 	model: string | null;
@@ -181,33 +184,7 @@ async function resolveSummaryModel(
 	ctx: SummaryGenerationContext,
 	modelOverride?: string,
 ): Promise<{ model: Model; apiKey: string; headers?: Record<string, string> }> {
-	const normalizedOverride = typeof modelOverride === "string" ? modelOverride.trim() : "";
-	if (normalizedOverride.length > 0) {
-		const slashIndex = normalizedOverride.indexOf("/");
-		if (slashIndex <= 0 || slashIndex >= normalizedOverride.length - 1) {
-			throw new Error(`Invalid summary model: ${normalizedOverride}. Use provider/model-id.`);
-		}
-		const provider = normalizedOverride.slice(0, slashIndex);
-		const modelId = normalizedOverride.slice(slashIndex + 1);
-		const selectedModel = ctx.modelRegistry.find(provider, modelId);
-		if (!selectedModel) {
-			throw new Error(`Summary model not found: ${normalizedOverride}`);
-		}
-		const selectedAuth = await ctx.modelRegistry.getApiKeyAndHeaders(selectedModel);
-		if (!selectedAuth.ok || !selectedAuth.apiKey) {
-			throw new Error(`No API key available for summary model ${normalizedOverride}`);
-		}
-		return { model: selectedModel, apiKey: selectedAuth.apiKey, headers: selectedAuth.headers };
-	}
-
-	for (const { provider, id } of PREFERRED_SUMMARY_MODELS) {
-		const model = getModel(provider, id);
-		if (!model) continue;
-		const auth = await ctx.modelRegistry.getApiKeyAndHeaders(model);
-		if (auth.ok && auth.apiKey) return { model, apiKey: auth.apiKey, headers: auth.headers };
-	}
-
-	throw new Error(`No API key available for summary models: ${PREFERRED_SUMMARY_MODELS.map(c => `${c.provider}/${c.id}`).join(", ")}`);
+	return resolveModelFromList(ctx, PREFERRED_SUMMARY_MODELS, modelOverride);
 }
 
 function getTextFromContentPart(part: unknown): string {
